@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Soundspace — Spatial Audio Studio for Motorola Edge 60 Fusion</title>
+  <meta name="description" content="Browser-based spatial audio DSP, 10-band EQ, stereo speaker test lab, and Dolby Atmos setup guide tuned for the Motorola Edge 60 Fusion." />
+  <meta name="theme-color" content="#0b0d14" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">◎</div>
+        <div>
+          <h1>Soundspace</h1>
+          <p class="subtitle">Motorola Edge 60 Fusion · Spatial Audio Studio</p>
+        </div>
+      </div>
+
+      <div class="mode-toggle" role="group" aria-label="Listening output mode">
+        <button id="modeSpeakers" class="mode-btn active" type="button" data-mode="speakers">
+          Speakers
+        </button>
+        <button id="modeHeadphones" class="mode-btn" type="button" data-mode="headphones">
+          Headphones
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="card notice-banner" aria-label="About Dolby Atmos in browser">
+        <span class="badge">Speaker-Tuned</span>
+        <p>
+          Defaulted to <strong>Built-in Stereo Speakers</strong> with safe bass limiting, vocal clarity, and stereo widening.
+          Browser audio enhances playback here; pair it with your phone's system Dolby Atmos toggle in the <strong>Guide</strong> tab.
+        </p>
+      </section>
+
+      <nav class="tabs" role="tablist" aria-label="Main sections">
+        <button class="tab active" role="tab" aria-selected="true" data-tab="studio">Studio</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="test">Test Lab</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="guide">Setup Guide</button>
+      </nav>
+
+      <!-- STUDIO TAB -->
+      <section id="tab-studio" class="tab-panel active" role="tabpanel">
+        <div class="card visualizer-card">
+          <div class="card-head">
+            <h2>Live Field &amp; Spectrum</h2>
+            <span id="statusPill" class="status-pill">Audio Idle</span>
+          </div>
+          <canvas id="visualizer" width="900" height="220" aria-label="Audio spectrum visualizer"></canvas>
+          <div class="transport">
+            <button id="btnDemo" class="btn btn-primary" type="button">Play Spatial Demo</button>
+            <label class="btn btn-secondary file-label" for="audioFile">
+              Load Audio File
+              <input id="audioFile" type="file" accept="audio/*" />
+            </label>
+            <button id="btnStop" class="btn btn-ghost" type="button" disabled>Stop</button>
+          </div>
+          <p id="trackName" class="track-name">No track loaded — tap "Play Spatial Demo" or pick an MP3/WAV/FLAC file.</p>
+          <audio id="audioEl" crossorigin="anonymous" playsinline></audio>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Dolby-Inspired Profiles</h2>
+            <button id="btnBypass" class="btn btn-tiny" type="button" aria-pressed="false">Bypass: Off</button>
+          </div>
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset-btn active" type="button" data-preset="movie">
+              <strong>Movie</strong>
+              <span>Wide stage · punchy lows</span>
+            </button>
+            <button class="preset-btn" type="button" data-preset="music">
+              <strong>Music</strong>
+              <span>Balanced · airy highs</span>
+            </button>
+            <button class="preset-btn" type="button" data-preset="game">
+              <strong>Game</strong>
+              <span>Crisp cues · fast space</span>
+            </button>
+            <button class="preset-btn" type="button" data-preset="voice">
+              <strong>Voice</strong>
+              <span>Clear dialogue · low rumble</span>
+            </button>
+            <button class="preset-btn" type="button" data-preset="flat">
+              <strong>Flat</strong>
+              <span>Neutral reference</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Spatial Controls</h2>
+            <span id="modeHint" class="hint-text">Stereo Speaker Widener + Limiter</span>
+          </div>
+          <div class="slider-grid">
+            <label class="slider-control">
+              <div class="slider-label">
+                <span>Volume</span>
+                <output id="outVolume">80%</output>
+              </div>
+              <input id="ctrlVolume" type="range" min="0" max="1" step="0.01" value="0.8" />
+            </label>
+
+            <label class="slider-control">
+              <div class="slider-label">
+                <span>Stereo Width / 3D</span>
+                <output id="outWidth">65%</output>
+              </div>
+              <input id="ctrlWidth" type="range" min="0" max="1" step="0.01" value="0.65" />
+            </label>
+
+            <label class="slider-control">
+              <div class="slider-label">
+                <span>Room Reverb</span>
+                <output id="outReverb">22%</output>
+              </div>
+              <input id="ctrlReverb" type="range" min="0" max="0.8" step="0.01" value="0.22" />
+            </label>
+
+            <label class="slider-control">
+              <div class="slider-label">
+                <span>Bass Enhance (Safe)</span>
+                <output id="outBass">+3 dB</output>
+              </div>
+              <input id="ctrlBass" type="range" min="-6" max="8" step="0.5" value="3" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>10-Band Equalizer</h2>
+            <button id="btnResetEq" class="btn btn-tiny" type="button">Reset</button>
+          </div>
+          <div id="eqBands" class="eq-grid" aria-label="10-band graphic equalizer"></div>
+        </div>
+      </section>
+
+      <!-- TEST LAB TAB -->
+      <section id="tab-test" class="tab-panel" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Stereo Speaker &amp; Surround Test Lab</h2>
+            <span class="hint-text">Hold phone in landscape</span>
+          </div>
+          <p class="section-copy">
+            Test left/right separation, center phantom imaging, low-end response, and virtual surround movement on your Motorola Edge 60 Fusion's dual stereo speakers.
+          </p>
+          <div class="test-grid">
+            <button class="test-btn" type="button" data-test="left">
+              <span class="test-icon">L</span>
+              <strong>Left Speaker</strong>
+              <span>Top earpiece / left</span>
+            </button>
+            <button class="test-btn" type="button" data-test="right">
+              <span class="test-icon">R</span>
+              <strong>Right Speaker</strong>
+              <span>Bottom speaker / right</span>
+            </button>
+            <button class="test-btn" type="button" data-test="center">
+              <span class="test-icon">C</span>
+              <strong>Center Image</strong>
+              <span>Phantom center</span>
+            </button>
+            <button class="test-btn" type="button" data-test="sub">
+              <span class="test-icon">SW</span>
+              <strong>Bass Sweep</strong>
+              <span>80 Hz → 220 Hz</span>
+            </button>
+            <button class="test-btn" type="button" data-test="sl">
+              <span class="test-icon">SL</span>
+              <strong>Surround Left</strong>
+              <span>Rear-left cue</span>
+            </button>
+            <button class="test-btn" type="button" data-test="sr">
+              <span class="test-icon">SR</span>
+              <strong>Surround Right</strong>
+              <span>Rear-right cue</span>
+            </button>
+          </div>
+          <div class="transport">
+            <button id="btnOrbit" class="btn btn-primary" type="button">Run 360° Speaker Orbit</button>
+            <button id="btnTestStop" class="btn btn-ghost" type="button">Stop Test</button>
+          </div>
+          <p id="testStatus" class="track-name">Tap any channel to play a clean test tone.</p>
+        </div>
+      </section>
+
+      <!-- SETUP GUIDE TAB -->
+      <section id="tab-guide" class="tab-panel" role="tabpanel" hidden>
+        <div class="card">
+          <h2>Motorola Edge 60 Fusion — Best System Dolby Atmos Setup</h2>
+          <ol class="guide-list">
+            <li>
+              <strong>Turn on system Dolby Atmos:</strong>
+              Open <em>Settings → Sound &amp; vibration → Dolby Atmos</em> and toggle it <strong>On</strong>.
+              (You can also pull down Quick Settings and long-press the <em>Dolby Atmos</em> tile.)
+            </li>
+            <li>
+              <strong>Pick the right system mode for built-in speakers:</strong>
+              Use <strong>Smart Audio</strong> for everyday mixing, <strong>Movie</strong> for widest virtual stage,
+              or <strong>Music</strong> for cleaner stereo balance. Avoid <em>Bass Heavy</em> at 100% volume to prevent distortion.
+            </li>
+            <li>
+              <strong>Keep volume in the sweet spot:</strong>
+              Dual phone speakers sound cleanest around <strong>70%–85%</strong> volume with Soundspace's soft limiter active.
+            </li>
+            <li>
+              <strong>Use landscape grip for movies &amp; games:</strong>
+              Avoid covering the bottom-edge speaker grille with your palm; keep the top earpiece speaker unobstructed.
+            </li>
+            <li>
+              <strong>App-level spatial audio:</strong>
+              Streaming apps like Apple Music, Tidal, Netflix, and Disney+ deliver true Dolby Atmos tracks that your phone decodes natively.
+            </li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h2>Recommended Speaker EQ Starting Points</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Use Case</th>
+                  <th>Low (62–125 Hz)</th>
+                  <th>Mid (500–2 kHz)</th>
+                  <th>High (4–16 kHz)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Movies &amp; Series</td>
+                  <td>+3 to +4 dB</td>
+                  <td>+1 to +2 dB</td>
+                  <td>+2 to +3 dB</td>
+                </tr>
+                <tr>
+                  <td>Music</td>
+                  <td>+2 dB</td>
+                  <td>0 to +1 dB</td>
+                  <td>+2 dB</td>
+                </tr>
+                <tr>
+                  <td>Gaming</td>
+                  <td>+1 dB</td>
+                  <td>+2 to +3 dB</td>
+                  <td>+3 to +4 dB</td>
+                </tr>
+                <tr>
+                  <td>Podcasts / Voice</td>
+                  <td>-3 to -4 dB</td>
+                  <td>+3 to +4 dB</td>
+                  <td>+1 dB</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="hint-text" style="margin-top: 12px;">
+            Note: Soundspace is a client-side Web Audio app — it does not modify Android system drivers or include proprietary Dolby codecs.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Soundspace · 100% client-side Web Audio · MIT License</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
