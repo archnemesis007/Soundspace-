@@ -10,6 +10,15 @@ Runs 100% client-side using the Web Audio API — no backend, no uploads, no bui
 - **Next:** Optional PWA manifest + offline service worker and custom user preset saving in `localStorage`.
 - **Known limitations:** Browser Web Audio cannot replace Android's system-wide Dolby Atmos driver or decode proprietary Dolby codecs. Use this app alongside your phone's built-in *Settings → Sound & vibration → Dolby Atmos* toggle.
 
+## Audio Export Preference
+
+- When requested to produce a **final downloadable audio file**, export it as **192 kbps MP3 or AAC** (~14 MB for 10 minutes) instead of raw uncompressed WAV (~101 MB).
+- Convert a rendered WAV locally with `ffmpeg`:
+  ```bash
+  ffmpeg -i output/piano_bansuri_10min.wav -b:a 192k output/piano_bansuri_10min.mp3
+  ```
+- Keep generated audio files inside `output/` (gitignored) or publish them as GitHub Releases — never commit large binaries to git.
+
 ## How to Run
 
 ### Arena Preview
