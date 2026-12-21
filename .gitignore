@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+out/
+target/
+.venv/
+__pycache__/
+.env
+.env.*
+.arena/
+.cache/
+*.log
+.DS_Store
+Thumbs.db
+output/
