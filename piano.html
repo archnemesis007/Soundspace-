@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Soundspace Piano — Learn &amp; Play with Your Computer Keyboard</title>
+  <meta name="description" content="Adjustable 2–5 octave piano with VirtualPiano full-range and DAW/VMPK-style keyboard layouts, falling notes, Wait Mode, MIDI upload and text-sheet support. Salamander Grand piano sound via Tone.js." />
+  <meta name="theme-color" content="#0b0d14" />
+  <link rel="stylesheet" href="piano.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🎹</div>
+        <div>
+          <h1>Soundspace Piano</h1>
+          <p class="subtitle">Type-to-play piano · 2–5 octaves · falling notes &amp; Wait Mode</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="samplerStatus" class="status-pill">Tap a key or press Play to start audio</span>
+        <a class="btn btn-ghost btn-small" href="index.html">← Soundspace Studio</a>
+      </div>
+    </header>
+
+    <main>
+      <!-- STAGE: falling notes + piano share one horizontally-scrolling stage -->
+      <section class="card">
+        <div class="stage-scroll" id="stageScroll">
+          <div class="stage-inner" id="stageInner">
+            <canvas id="fallCanvas" aria-label="Falling notes preview"></canvas>
+            <div id="pianoKeys" class="piano-keys" aria-label="Piano keys"></div>
+          </div>
+        </div>
+        <div class="progress-wrap" aria-hidden="true"><div id="progressBar" class="progress-bar"></div></div>
+        <p id="nowPlaying" class="now-playing">No song loaded — pick a demo below, upload a .mid, or paste a VirtualPiano text sheet. You can also just type to play freely.</p>
+
+        <div class="transport">
+          <button id="btnPlay" class="btn btn-primary" type="button">▶ Play</button>
+          <button id="btnStop" class="btn btn-ghost" type="button">⏹ Stop</button>
+          <label class="slider-inline">
+            <span>Speed</span>
+            <input id="speedRange" type="range" min="0.5" max="1.5" step="0.05" value="1" />
+            <output id="speedOut">1×</output>
+          </label>
+          <label class="slider-inline">
+            <span>Volume</span>
+            <input id="volRange" type="range" min="0" max="100" step="1" value="80" />
+          </label>
+        </div>
+      </section>
+
+      <!-- PIANO CONTROLS -->
+      <section class="card">
+        <div class="control-row">
+          <div class="control-group">
+            <span class="control-label">Octaves</span>
+            <div class="seg" role="group" aria-label="Number of displayed octaves">
+              <button type="button" class="seg-btn" data-octaves="2">2</button>
+              <button type="button" class="seg-btn" data-octaves="3">3</button>
+              <button type="button" class="seg-btn" data-octaves="4">4</button>
+              <button type="button" class="seg-btn" data-octaves="5">5</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Keyboard layout</span>
+            <div class="seg" role="group" aria-label="Computer keyboard layout">
+              <button type="button" class="seg-btn" data-layout="vp">VirtualPiano · full range</button>
+              <button type="button" class="seg-btn" data-layout="daw">DAW 2-Oct · VMPK style</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Octave shift (← →)</span>
+            <div class="seg octave-seg">
+              <button id="btnOctDown" type="button" class="seg-btn" aria-label="Octave down">−</button>
+              <span id="rangeReadout" class="range-readout">C3–C5</span>
+              <button id="btnOctUp" type="button" class="seg-btn" aria-label="Octave up">+</button>
+            </div>
+          </div>
+        </div>
+        <p class="hint-text">Big bold letter on each key = the exact computer key to press (Shift where shown). <code>←</code>/<code>→</code> shift octaves, <code>Space</code> plays/pauses.</p>
+      </section>
+
+      <!-- SONG CONTROLS -->
+      <section class="card">
+        <div class="control-row">
+          <div class="control-group grow">
+            <label class="control-label" for="songSelect">Song</label>
+            <select id="songSelect" class="select"></select>
+          </div>
+          <div class="control-group">
+            <span class="control-label">MIDI file</span>
+            <label class="btn btn-secondary btn-small file-label" for="midiFile">
+              Upload .mid
+              <input id="midiFile" type="file" accept=".mid,.midi,audio/midi" hidden />
+            </label>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Wait Mode</span>
+            <button id="btnWait" type="button" class="btn btn-secondary btn-small" aria-pressed="false">Wait Mode: Off</button>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Text sheet</span>
+            <button id="btnSheetPanel" type="button" class="btn btn-secondary btn-small" aria-expanded="false">Paste VirtualPiano sheet</button>
+          </div>
+        </div>
+
+        <div id="sheetPanel" class="sheet-panel" hidden>
+          <label class="control-label" for="sheetText">VirtualPiano sheet — <code>[et]</code> = chord, <code>-</code> = rest, UPPERCASE/symbols = black keys (Shift)</label>
+          <textarea id="sheetText" rows="3" placeholder="Example: 1 1 5 5 6 6 5 - 4 4 3 3 2 2 1 - [13]"></textarea>
+          <div class="sheet-row">
+            <label>
+              Sheet starts at
+              <select id="sheetAnchor" class="select select-small">
+                <option value="36">C2</option>
+                <option value="48">C3</option>
+                <option value="60" selected>C4</option>
+                <option value="72">C5</option>
+              </select>
+            </label>
+            <button id="btnExampleSheet" type="button" class="btn btn-ghost btn-small">Insert example</button>
+            <button id="btnLoadSheet" type="button" class="btn btn-primary btn-small">Load sheet</button>
+          </div>
+        </div>
+        <p id="waitStatus" class="wait-status" role="status"></p>
+      </section>
+
+      <!-- HELP -->
+      <section class="card">
+        <h2 class="help-title">How to type-play</h2>
+        <div id="keyHelp" class="key-help"></div>
+        <ul class="hint-list">
+          <li><strong>VirtualPiano layout:</strong> white keys run <code>1–0</code>, <code>q–p</code>, <code>a–l;</code>, <code>z–m,./</code> in order; a black key is <strong>Shift + the white key on its left</strong> (e.g. <code>!</code> = Shift+1). Covers the full 5 octaves.</li>
+          <li><strong>DAW layout (VMPK-style):</strong> <code>z x c v…</code> = lower octave, row above = black keys, <code>q w e…</code> = octave above. No Shift needed; typing covers about 2 octaves from the lowest shown key.</li>
+          <li>Labels assume a <strong>US QWERTY</strong> keyboard (matching is by physical key position, so other layouts still play the right notes).</li>
+          <li>Click/tap keys to play too. In <strong>Wait Mode</strong> the song freezes at each note/chord until you press the exact shown key (or tap that piano key).</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Soundspace Piano · Salamander Grand samples · see WORKFLOW.md</span>
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js"></script>
+  <script src="piano-core.js"></script>
+  <script src="piano.js"></script>
+</body>
+</html>
