@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """
-Generate a 100% original 2:10 romantic slow-dance soundtrack inspired by the
-sweet Parisian slow-dance mood (tender 3/4 waltz, warm piano, sparkling
-music box / celesta, and soft silky strings):
-  downloads/11_paris_slow_dance.mp3 (192 kbps MP3, ~2.98 MB)
+Vibrant, complex Parisian grand-ballroom waltz (upgraded from slow minimal v1):
+  downloads/11_paris_slow_dance.mp3 (2:15, 192 kbps MP3, ~3.1 MB)
+
+Layers:
+  - Full bright grand piano (rich chords + sweeping runs & arpeggios)
+  - Crisp flute/violin duet counter-melody
+  - Lush orchestral strings + warm bassline swells
+  - Sparkling music-box & harp cascades
+  - Light waltz percussion (soft kick on 1, delicate tambourine/shaker on 2 & 3)
 """
 
 import os
@@ -12,11 +17,12 @@ from scipy import signal
 import lameenc
 
 SR = 44100
-DURATION = 130.0  # 2:10
+DURATION = 135.0  # 2:15
 TOTAL = int(SR * DURATION)
-BPM = 84.0
+BPM = 102.0
 BEAT = 60.0 / BPM
-BAR = BEAT * 3.0  # Tender 3/4 slow waltz
+BAR = BEAT * 3.0
+RNG = np.random.default_rng(3030)
 
 
 def add_stereo(L: np.ndarray, R: np.ndarray, mono: np.ndarray, start_s: float, p0: float, p1: float | None = None) -> None:
@@ -36,45 +42,75 @@ def add_stereo(L: np.ndarray, R: np.ndarray, mono: np.ndarray, start_s: float, p
         R[idx:end] += seg * np.sin(ang)
 
 
-def warm_piano(freq: float, dur: float, vel: float = 0.7) -> np.ndarray:
+def grand_piano(freq: float, dur: float, vel: float = 0.72) -> np.ndarray:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    env = (1.0 - np.exp(-t * 110.0)) * np.exp(-t * (0.95 + freq / 720.0))
+    env = (1.0 - np.exp(-t * 150.0)) * np.exp(-t * (0.95 + freq / 780.0))
     s = (
         1.00 * np.sin(2 * np.pi * freq * t)
-        + 0.36 * np.sin(2 * np.pi * freq * 2.001 * t) * np.exp(-t * 1.8)
-        + 0.14 * np.sin(2 * np.pi * freq * 3.002 * t) * np.exp(-t * 3.0)
+        + 0.44 * np.sin(2 * np.pi * freq * 2.001 * t) * np.exp(-t * 1.8)
+        + 0.20 * np.sin(2 * np.pi * freq * 3.002 * t) * np.exp(-t * 3.0)
+        + 0.08 * np.sin(2 * np.pi * freq * 4.005 * t) * np.exp(-t * 4.5)
     )
-    fade = min(int(SR * 0.08), n // 4)
+    fade = min(int(SR * 0.06), n // 4)
     if fade > 0:
         env[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
-    return (s * env * vel * 0.22).astype(np.float32)
+    return (s * env * vel * 0.21).astype(np.float32)
 
 
-def music_box(freq: float, dur: float = 2.4, vel: float = 0.52) -> np.ndarray:
+def sparkle_bell(freq: float, dur: float = 1.8, vel: float = 0.55) -> np.ndarray:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    env = (1.0 - np.exp(-t * 280.0)) * np.exp(-t * 2.2)
+    env = (1.0 - np.exp(-t * 300.0)) * np.exp(-t * 2.6)
     s = (
-        0.85 * np.sin(2 * np.pi * freq * t)
-        + 0.35 * np.sin(2 * np.pi * freq * 2.0 * t) * np.exp(-t * 3.6)
-        + 0.15 * np.sin(2 * np.pi * freq * 3.0 * t) * np.exp(-t * 6.0)
+        0.80 * np.sin(2 * np.pi * freq * t)
+        + 0.40 * np.sin(2 * np.pi * freq * 2.0 * t) * np.exp(-t * 4.0)
+        + 0.18 * np.sin(2 * np.pi * freq * 3.0 * t) * np.exp(-t * 6.5)
     )
-    return (s * env * vel * 0.14).astype(np.float32)
+    return (s * env * vel * 0.13).astype(np.float32)
 
 
-def silky_string(freq: float, dur: float, vel: float = 0.5) -> np.ndarray:
+def lush_string(freq: float, dur: float, vel: float = 0.55) -> np.ndarray:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    att, rel = min(int(SR * 0.55), n // 3), min(int(SR * 0.75), n // 2)
+    att, rel = min(int(SR * 0.35), n // 3), min(int(SR * 0.50), n // 2)
     env = np.ones(n, dtype=np.float32)
     env[:att] = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, att, dtype=np.float32))
     env[-rel:] = 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, rel, dtype=np.float32))
-    vib = 1.0 + 0.0045 * np.clip((t - 0.25) / 0.6, 0, 1) * np.sin(2 * np.pi * 4.8 * t)
+    vib = 1.0 + 0.005 * np.clip((t - 0.18) / 0.45, 0, 1) * np.sin(2 * np.pi * 5.2 * t)
+    ph1 = 2 * np.pi * np.cumsum(freq * vib) / SR
+    ph2 = 2 * np.pi * np.cumsum(freq * 1.003 * vib) / SR
+    raw = 0.55 * np.sin(ph1) + 0.35 * np.sin(ph2) + 0.25 * np.sin(2 * ph1) + 0.12 * np.sin(3 * ph1)
+    sos = signal.butter(2, min(SR / 2 - 200.0, max(1400.0, freq * 4.2)) / (SR / 2), btype="lowpass", output="sos")
+    return (signal.sosfilt(sos, raw).astype(np.float32) * env * vel * 0.16).astype(np.float32)
+
+
+def bright_flute(freq: float, dur: float, vel: float = 0.72) -> np.ndarray:
+    n = int(SR * dur)
+    t = np.arange(n, dtype=np.float32) / SR
+    att, rel = min(int(SR * 0.06), n // 3), min(int(SR * 0.12), n // 2)
+    env = np.ones(n, dtype=np.float32)
+    env[:att] = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, att, dtype=np.float32))
+    env[-rel:] = 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, rel, dtype=np.float32))
+    vib = 1.0 + 0.0055 * np.clip((t - 0.1) / 0.3, 0, 1) * np.sin(2 * np.pi * 5.4 * t)
     ph = 2 * np.pi * np.cumsum(freq * vib) / SR
-    raw = 0.75 * np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.10 * np.sin(3 * ph)
-    sos = signal.butter(2, min(SR / 2 - 200.0, max(1200.0, freq * 3.6)) / (SR / 2), btype="lowpass", output="sos")
-    return (signal.sosfilt(sos, raw).astype(np.float32) * env * vel * 0.14).astype(np.float32)
+    s = 0.90 * np.sin(ph) + 0.34 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph)
+    return (s * env * vel * 0.16).astype(np.float32)
+
+
+def soft_kick() -> np.ndarray:
+    n = int(SR * 0.20)
+    t = np.arange(n, dtype=np.float32) / SR
+    f = 52.0 + 75.0 * np.exp(-t * 32.0)
+    return (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 16.0) * 0.26).astype(np.float32)
+
+
+def tamb_shimmer() -> np.ndarray:
+    n = int(SR * 0.09)
+    t = np.arange(n, dtype=np.float32) / SR
+    sos = signal.butter(2, 6200.0 / (SR / 2), btype="highpass", output="sos")
+    f = signal.sosfilt(sos, RNG.normal(0, 1, n).astype(np.float32)).astype(np.float32)
+    return (f * np.exp(-t * 32.0) * 0.065).astype(np.float32)
 
 
 def main() -> None:
@@ -82,76 +118,88 @@ def main() -> None:
     out_path = os.path.join("downloads", "11_paris_slow_dance.mp3")
     L = np.zeros(TOTAL, dtype=np.float32)
     R = np.zeros(TOTAL, dtype=np.float32)
+    kick = soft_kick()
+    tamb = tamb_shimmer()
 
-    # F major romantic waltz progression
-    # (bass, [chord], [(mel_freq, beat_offset, dur_beats)])
+    # Vibrant F major -> Dm -> Bb -> C7 -> Gm7 -> A7 -> Dm -> Bb -> C9 -> F
+    # (bass, [chord notes], main melody [(freq, beat_off, dur)], counter melody)
     verse = [
-        (174.61, [261.63, 349.23, 440.00], [(523.25, 0.0, 1.5), (587.33, 1.5, 1.5)]),  # Fmaj
-        (146.83, [220.00, 293.66, 349.23], [(659.25, 0.0, 2.0), (587.33, 2.0, 1.0)]),  # Dm
-        (116.54, [233.08, 293.66, 349.23], [(523.25, 0.0, 1.5), (440.00, 1.5, 1.5)]),  # Bbmaj
-        (130.81, [261.63, 329.63, 392.00], [(466.16, 0.0, 2.0), (440.00, 2.0, 1.0)]),  # C7-ish
+        (174.61, [261.63, 349.23, 440.00, 523.25], [(523.25, 0.0, 1.0), (659.25, 1.0, 0.5), (587.33, 1.5, 0.5), (698.46, 2.0, 1.0)], 440.00),
+        (146.83, [220.00, 293.66, 349.23, 440.00], [(659.25, 0.0, 1.0), (587.33, 1.0, 0.5), (523.25, 1.5, 0.5), (587.33, 2.0, 1.0)], 392.00),
+        (116.54, [233.08, 293.66, 349.23, 466.16], [(523.25, 0.0, 0.75), (587.33, 0.75, 0.75), (698.46, 1.5, 1.5)], 349.23),
+        (130.81, [261.63, 329.63, 392.00, 466.16], [(659.25, 0.0, 1.0), (587.33, 1.0, 1.0), (523.25, 2.0, 1.0)], 329.63),
     ]
-    bridge = [
-        (196.00, [293.66, 349.23, 466.16], [(587.33, 0.0, 1.5), (659.25, 1.5, 1.5)]),  # Gm7
-        (130.81, [261.63, 329.63, 466.16], [(698.46, 0.0, 2.0), (659.25, 2.0, 1.0)]),  # C9
-        (174.61, [261.63, 349.23, 440.00], [(587.33, 0.0, 1.5), (523.25, 1.5, 1.5)]),  # Fmaj7
-        (146.83, [220.00, 293.66, 440.00], [(440.00, 0.0, 3.0)]),                      # Dm
+    chorus = [
+        (196.00, [293.66, 349.23, 466.16, 587.33], [(783.99, 0.0, 1.0), (698.46, 1.0, 0.5), (659.25, 1.5, 0.5), (587.33, 2.0, 1.0)], 466.16),
+        (130.81, [261.63, 329.63, 466.16, 523.25], [(659.25, 0.0, 0.75), (783.99, 0.75, 0.75), (880.00, 1.5, 1.5)], 392.00),
+        (174.61, [261.63, 349.23, 440.00, 698.46], [(1046.50, 0.0, 1.0), (880.00, 1.0, 1.0), (783.99, 2.0, 1.0)], 523.25),
+        (146.83, [220.00, 293.66, 440.00, 587.33], [(698.46, 0.0, 1.0), (659.25, 1.0, 0.5), (587.33, 1.5, 0.5), (523.25, 2.0, 1.0)], 440.00),
     ]
 
-    # Build ~58 bars of tender 3/4 slow dance
-    total_bars = int((DURATION - 4.0) / BAR)
+    total_bars = int((DURATION - 3.5) / BAR)
     for bar in range(total_bars):
-        t0 = 0.6 + bar * BAR
+        t0 = 0.4 + bar * BAR
         prog = bar / max(1, total_bars)
-        section = verse if not (0.42 <= prog < 0.68) else bridge
-        bass, ch, mel = section[bar % len(section)]
+        in_chorus = (0.30 <= prog < 0.58) or (0.70 <= prog < 0.94)
+        sec = chorus if in_chorus else verse
+        bass, ch, mel, counter_f = sec[bar % len(sec)]
 
-        # Gentle swaying pan like slow dancing L <-> R
-        sway = float(np.sin(bar * 0.55) * 0.68)
+        # Dynamic lively stereo sway
+        sway = float(np.sin(bar * 0.68) * 0.80)
 
-        # Classic 3/4 waltz left-hand: Bass on 1, warm chord on 2 & 3
-        add_stereo(L, R, warm_piano(bass, BAR * 0.95, 0.66), t0, -0.25)
-        for k in (1, 2):
-            for j, f in enumerate(ch):
-                add_stereo(L, R, warm_piano(f, BEAT * 1.15, 0.42), t0 + k * BEAT + j * 0.015, sway * 0.5)
+        # Light ballroom waltz percussion (beat 1 soft kick, beats 2 & 3 shimmer)
+        if prog >= 0.08 and prog < 0.95:
+            add_stereo(L, R, kick, t0, 0.0)
+            add_stereo(L, R, tamb, t0 + 1.0 * BEAT, -0.58)
+            add_stereo(L, R, tamb, t0 + 2.0 * BEAT, 0.58)
 
-        # Melody (piano + sparkling music box echo from bar 4 onward)
-        if bar >= 2:
-            for mf, off, db in mel:
-                mt = t0 + off * BEAT
-                add_stereo(L, R, warm_piano(mf, db * BEAT * 1.25, 0.72), mt, sway * 0.65, -sway * 0.35)
-                if bar >= 6 and prog < 0.90:
-                    add_stereo(L, R, music_box(mf * 2.0, 2.2, 0.48), mt + 0.08, -sway * 0.75, sway * 0.55)
+        # Rich sweeping piano arpeggio across all 6 eighth-notes of the bar
+        arp_notes = [bass] + ch + [ch[-1] * 2.0]
+        direction = 1 if bar % 2 == 0 else -1
+        for i, af in enumerate(arp_notes):
+            p = direction * (-0.75 + (i / (len(arp_notes) - 1)) * 1.5)
+            add_stereo(L, R, grand_piano(af, BEAT * (1.8 if i == 0 else 1.2), 0.62 + (0.12 if i == 0 else 0.0)), t0 + i * (0.5 * BEAT), p)
 
-        # Soft silky strings enter during chorus/bridge & warm ending
-        if 0.28 <= prog < 0.92:
-            s_vel = 0.60 if 0.42 <= prog < 0.72 else 0.42
-            add_stereo(L, R, silky_string(ch[0], BAR * 1.08, s_vel * 0.75), t0, -0.7, 0.2)
-            add_stereo(L, R, silky_string(ch[-1], BAR * 1.08, s_vel), t0, 0.7, -0.2)
+        # Crisp melody (piano + bright flute doubling / trading lines)
+        for mf, off, db in mel:
+            mt = t0 + off * BEAT
+            add_stereo(L, R, grand_piano(mf, db * BEAT * 1.25, 0.78), mt, sway * 0.7, -sway * 0.35)
+            if in_chorus or bar % 2 == 1:
+                add_stereo(L, R, bright_flute(mf, db * BEAT * 1.15, 0.70), mt, -sway * 0.6, sway * 0.6)
+            if prog >= 0.20:
+                add_stereo(L, R, sparkle_bell(mf * 2.0, 1.5, 0.45), mt + 0.04, -sway * 0.85, sway * 0.75)
 
-    # Final resolving F major chord with soft sparkle
-    tf = 0.6 + total_bars * BAR - 1.2
-    for i, f in enumerate([174.61, 261.63, 349.23, 440.00, 523.25]):
-        add_stereo(L, R, warm_piano(f, 5.5, 0.62), tf + i * 0.14, -0.6 + i * 0.3)
-        if i >= 2:
-            add_stereo(L, R, music_box(f * 2.0, 3.8, 0.45), tf + 0.4 + i * 0.22, 0.6 - i * 0.25)
+        # Counter-melody & lush orchestral string swell
+        if prog >= 0.14:
+            sv = 0.68 if in_chorus else 0.44
+            add_stereo(L, R, lush_string(ch[0], BAR * 1.05, sv * 0.8), t0, -0.78, 0.2)
+            add_stereo(L, R, lush_string(ch[2], BAR * 1.05, sv), t0, 0.78, -0.2)
+            add_stereo(L, R, lush_string(counter_f, BAR * 0.9, sv * 0.72), t0 + 0.5 * BEAT, sway * 0.5, -sway * 0.5)
 
-    # Warm romantic hall stereo reverb
-    taps_l = [(0.079, 0.28), (0.149, 0.21), (0.257, 0.15), (0.397, 0.10)]
-    taps_r = [(0.097, 0.27), (0.167, 0.20), (0.277, 0.14), (0.421, 0.10)]
+    # Grand sparkling finale chord
+    tf = 0.4 + total_bars * BAR - 1.0
+    for i, f in enumerate([174.61, 261.63, 349.23, 440.00, 523.25, 698.46, 1046.50]):
+        pan = -0.82 + (i / 6) * 1.64
+        add_stereo(L, R, grand_piano(f, 4.5, 0.70), tf + i * 0.08, pan)
+        if i >= 3:
+            add_stereo(L, R, sparkle_bell(f, 3.0, 0.55), tf + 0.25 + i * 0.10, -pan)
+
+    # Crisp wide ballroom stereo reverb
+    taps_l = [(0.071, 0.26), (0.137, 0.19), (0.229, 0.13)]
+    taps_r = [(0.089, 0.25), (0.157, 0.18), (0.251, 0.13)]
     rl, rr = np.zeros_like(L), np.zeros_like(R)
     for d_s, g in taps_l:
         d = int(d_s * SR)
-        rl[d:] += (L[:-d] * 0.70 + R[:-d] * 0.30) * g
+        rl[d:] += (L[:-d] * 0.72 + R[:-d] * 0.28) * g
     for d_s, g in taps_r:
         d = int(d_s * SR)
-        rr[d:] += (R[:-d] * 0.70 + L[:-d] * 0.30) * g
-    lp = signal.butter(2, 3400.0 / (SR / 2), btype="lowpass", output="sos")
-    L = L * 0.90 + signal.sosfilt(lp, rl).astype(np.float32) * 0.36
-    R = R * 0.90 + signal.sosfilt(lp, rr).astype(np.float32) * 0.36
+        rr[d:] += (R[:-d] * 0.72 + L[:-d] * 0.28) * g
+    lp = signal.butter(2, 4200.0 / (SR / 2), btype="lowpass", output="sos")
+    L = L * 0.92 + signal.sosfilt(lp, rl).astype(np.float32) * 0.30
+    R = R * 0.92 + signal.sosfilt(lp, rr).astype(np.float32) * 0.30
 
-    # Gentle fade in (2s) / fade out (4.5s) + soft limiter + normalize
-    fi, fo = int(2.0 * SR), int(4.5 * SR)
+    # Clean fade in (1.2s) / fade out (3.5s) + soft limiter + normalize
+    fi, fo = int(1.2 * SR), int(3.5 * SR)
     L[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)
     R[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)
     L[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)
