@@ -13,3 +13,5 @@ __pycache__/
 .DS_Store
 Thumbs.db
 output/
+# VLC source copy for the personal Linux build (read-only, never committed)
+vlc-src/
