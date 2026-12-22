@@ -52,8 +52,8 @@ Soundspace-/
 ## Personal VLC Build (Linux)
 
 This repo also carries `vlc-linux/` — tooling and patches for a private,
-customized VLC for Linux (Car Mode big-button UI, redesigned network stream
-dialog, tuned streaming defaults). See [vlc-linux/README.md](vlc-linux/README.md).
+customized VLC for Linux (redesigned network stream dialog, tuned streaming
+defaults). See [vlc-linux/README.md](vlc-linux/README.md).
 The VLC source itself is copied read-only into `vlc-src/` and is never committed.
 
 ## License

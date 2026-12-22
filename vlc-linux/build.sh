@@ -6,14 +6,14 @@
 #   ./build.sh [extra ./configure options...]
 #
 # Environment:
-#   PREFIX   install location (default: $HOME/.local/vlc-car)
+#   PREFIX   install location (default: $HOME/.local/vlc-custom)
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
 SRC_DIR="$REPO_DIR/vlc-src"
-PREFIX="${PREFIX:-$HOME/.local/vlc-car}"
+PREFIX="${PREFIX:-$HOME/.local/vlc-custom}"
 
 # 1. Make sure we have the source copy
 if [ ! -d "$SRC_DIR/.git" ]; then

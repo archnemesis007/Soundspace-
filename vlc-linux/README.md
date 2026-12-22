@@ -1,8 +1,8 @@
-# Personal VLC Build — Linux (Car Mode Edition)
+# Personal VLC Build — Linux
 
-A customized, personally-built **VLC 3.0.24** for Linux with a **Car Mode**
-big-button interface, a redesigned **Open Network Stream** dialog, and tuned
-streaming/audio defaults — built so future customizations slot in easily.
+A customized, personally-built **VLC 3.0.24** for Linux with a redesigned
+**Open Network Stream** dialog and tuned streaming/audio defaults — built so
+future customizations slot in easily.
 
 ## Where the source comes from (and what this does NOT do)
 
@@ -21,16 +21,6 @@ All customizations live as patch files in `patches/`, applied on top of the
 pristine copy. `vlc-src/` itself is never committed.
 
 ## What you get
-
-### 🚗 Car Mode
-A driving-friendly interface (View → **Car Mode**, shortcut `Ctrl+Shift+C`):
-
-- huge transport buttons: **Prev / Play / Pause / Next / Stop**
-- big volume slider + **Mute/Unmute** button
-- one-tap **Stream** button that opens the network stream dialog
-- current track title displayed large
-- **Exit Car Mode** returns to the normal interface
-- the mode is remembered between sessions (starts in Car Mode next time)
 
 ### 📡 Redesigned Open Network Stream dialog
 - protocol helper dropdown (`https://`, `rtsp://`, `rtmp://`, `udp://`, …)
@@ -51,11 +41,11 @@ cd vlc-linux
 # 1. Install build dependencies (apt / dnf / pacman auto-detected)
 ./install-deps.sh
 
-# 2. Build + install (defaults to ~/.local/vlc-car)
+# 2. Build + install (defaults to ~/.local/vlc-custom)
 ./build.sh
 
 # 3. Run your personal VLC
-~/.local/vlc-car/bin/vlc
+~/.local/vlc-custom/bin/vlc
 ```
 
 - `fetch-vlc.sh` re-copies the source if `vlc-src/` is missing.
@@ -73,8 +63,7 @@ machine; later rebuilds after patch changes are much faster (`make` in
 
 | What | Where |
 |---|---|
-| Car Mode on/off | `~/.config/vlc/vlc-qt-interface.conf` → `[MainWindow]` `car-mode=true` |
-| Favorite streams | same file → `[StreamDialog]` `favorites=...` |
+| Favorite streams | `~/.config/vlc/vlc-qt-interface.conf` → `[StreamDialog]` `favorites=...` |
 | Recent streams | same file → `[StreamDialog]` `recents=...` |
 | Audio/stream defaults | `~/.config/vlc/vlcrc` (see `config/vlcrc-snippet`) |
 
@@ -89,8 +78,7 @@ vlc-linux/
 ├── config/
 │   └── vlcrc-snippet             # tuned defaults to merge into ~/.config/vlc/vlcrc
 └── patches/
-    ├── 0001-network-stream-dialog.patch   # redesigned Open Network Stream dialog
-    └── 0002-car-mode.patch                # Car Mode big-button interface
+    └── 0001-network-stream-dialog.patch   # redesigned Open Network Stream dialog
 ```
 
 ## Adding more customizations later
@@ -98,10 +86,6 @@ vlc-linux/
 1. Edit the tree in `vlc-src/` (it is a normal git checkout).
 2. `git -C vlc-src diff` → save as the next numbered patch in `patches/`.
 3. `./build.sh` picks up new patches automatically.
-
-Ideas on the roadmap: steering-wheel media-key mapping, an always-on-clock/
-speedometer panel, podcast/radio preset packs, and bigger fullscreen touch
-targets.
 
 ## License
 
