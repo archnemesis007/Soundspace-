@@ -1,0 +1,348 @@
+diff --git a/modules/gui/qt/dialogs/openurl.cpp b/modules/gui/qt/dialogs/openurl.cpp
+index b1de767..cdfc217 100644
+--- a/modules/gui/qt/dialogs/openurl.cpp
++++ b/modules/gui/qt/dialogs/openurl.cpp
+@@ -6,6 +6,10 @@
+  *
+  * Authors: Jean-Philippe André <jpeg@videolan.org>
+  *
++ * Personal customization for the Arena VLC Linux build:
++ * redesigned as the "Open Network Stream" dialog with protocol helper,
++ * favorite streams and recent streams.
++ *
+  * This program is free software; you can redistribute it and/or modify
+  * it under the terms of the GNU General Public License as published by
+  * the Free Software Foundation; either version 2 of the License, or
+@@ -19,7 +23,7 @@
+  * You should have received a copy of the GNU General Public License
+  * along with this program; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
+- *****************************************************************************/
++ ******************************************************************************/
+ 
+ #ifdef HAVE_CONFIG_H
+ # include "config.h"
+@@ -28,28 +32,93 @@
+ #include "dialogs/openurl.hpp"
+ #include "util/searchlineedit.hpp"
+ #include "util/validators.hpp"
++#include "recents.hpp"
+ 
+ #include <QPushButton>
+ #include <QDialogButtonBox>
+ #include <QApplication>
+ #include <QClipboard>
++#include <QComboBox>
+ #include <QFile>
++#include <QGroupBox>
++#include <QHBoxLayout>
+ #include <QLabel>
++#include <QListWidget>
++#include <QSettings>
+ #include <QVBoxLayout>
+ 
+ #include <cassert>
+ 
++#define MAX_FAVORITES 20
++#define MAX_RECENTS   10
++
+ OpenUrlDialog::OpenUrlDialog( intf_thread_t *_p_intf,
+                               bool _bClipboard ) :
+-        QVLCDialog( (QWidget*)_p_intf->p_sys->p_mi, _p_intf ), bClipboard( _bClipboard )
++        QVLCDialog( (QWidget*)_p_intf->p_sys->p_mi, _p_intf ), bClipboard( _bClipboard ),
++        bShouldEnqueue( false )
+ {
+-    setWindowTitle( qtr( "Open URL" ) );
++    setWindowTitle( qtr( "Open Network Stream" ) );
+     setWindowRole( "vlc-open-url" );
++    resize( 560, 480 );
++
++    /* Info label */
++    infoLabel = new QLabel( qtr( "Enter the address of a network stream "
++                                 "(radio, TV, video URL), then press Play.\n"
++                                 "Double-click a favorite or a recent stream "
++                                 "to load it." ), this );
++
++    /* Protocol helper and URL edit */
++    scheme = new QComboBox( this );
++    scheme->addItems( QStringList() << "https://" << "http://" << "rtsp://"
++                      << "rtspt://" << "rtmp://" << "mms://" << "udp://"
++                      << "sftp://" << "ftp://" );
++    scheme->setToolTip( qtr( "Protocol to use when the address does not "
++                             "start with one" ) );
++    scheme->setMinimumWidth( 110 );
++
++    edit = new ClickLineEdit( qtr( "Enter URL here..." ), this );
++    edit->setValidator( new UrlValidator( edit ) );
++
++    QHBoxLayout *urlLayout = new QHBoxLayout();
++    urlLayout->addWidget( scheme );
++    urlLayout->addWidget( edit, 1 );
++
++    /* Favorite streams */
++    QGroupBox *favBox = new QGroupBox( qtr( "Favorite streams" ), this );
++    favList = new QListWidget( favBox );
++    favList->setSelectionMode( QAbstractItemView::SingleSelection );
++
++    QPushButton *favAdd = new QPushButton( qtr( "Add current" ), favBox );
++    favAdd->setToolTip( qtr( "Add the address above to the favorites" ) );
++    QPushButton *favRemove = new QPushButton( qtr( "Remove" ), favBox );
++
++    QHBoxLayout *favButtons = new QHBoxLayout();
++    favButtons->addWidget( favAdd );
++    favButtons->addWidget( favRemove );
++    favButtons->addStretch();
++
++    QVBoxLayout *favLayout = new QVBoxLayout( favBox );
++    favLayout->addWidget( favList );
++    favLayout->addLayout( favButtons );
++
++    /* Recent streams */
++    QGroupBox *recBox = new QGroupBox( qtr( "Recent streams" ), this );
++    recentList = new QListWidget( recBox );
++    recentList->setSelectionMode( QAbstractItemView::SingleSelection );
++    QPushButton *recClear = new QPushButton( qtr( "Clear" ), recBox );
++
++    QHBoxLayout *recButtons = new QHBoxLayout();
++    recButtons->addWidget( recClear );
++    recButtons->addStretch();
++
++    QVBoxLayout *recLayout = new QVBoxLayout( recBox );
++    recLayout->addWidget( recentList );
++    recLayout->addLayout( recButtons );
+ 
+     /* Buttons */
++    QDialogButtonBox *box = new QDialogButtonBox( this );
+     QPushButton *but;
+ 
+-    QDialogButtonBox *box = new QDialogButtonBox( this );
+     but = box->addButton( qtr( "&Play" ), QDialogButtonBox::AcceptRole );
+     connect( but, &QPushButton::clicked, this, &OpenUrlDialog::play );
+ 
+@@ -59,14 +128,6 @@ OpenUrlDialog::OpenUrlDialog( intf_thread_t *_p_intf,
+     but = box->addButton( qtr( "&Cancel" ) , QDialogButtonBox::RejectRole );
+     connect( box, &QDialogButtonBox::rejected, this, &OpenUrlDialog::reject );
+ 
+-    /* Info label and line edit */
+-    edit = new ClickLineEdit( qtr( "Enter URL here..." ), this );
+-    edit->setValidator( new UrlValidator( edit ) );
+-
+-    QLabel *info = new QLabel( qtr( "Please enter the URL or path "
+-                                    "to the media you want to play."),
+-                               this );
+-
+     setToolTip( qtr( "If your clipboard contains a valid URL\n"
+                      "or the path to a file on your computer,\n"
+                      "it will be automatically selected." ) );
+@@ -74,24 +135,131 @@ OpenUrlDialog::OpenUrlDialog( intf_thread_t *_p_intf,
+     /* Layout */
+     QVBoxLayout *vlay = new QVBoxLayout( this );
+ 
+-    vlay->addWidget( info );
+-    vlay->addWidget( edit );
++    vlay->addWidget( infoLabel );
++    vlay->addLayout( urlLayout );
++    vlay->addWidget( favBox );
++    vlay->addWidget( recBox );
+     vlay->addWidget( box );
++
++    /* Connections */
++    connect( favAdd, &QPushButton::clicked, this, &OpenUrlDialog::addFavorite );
++    connect( favRemove, &QPushButton::clicked, this, &OpenUrlDialog::removeFavorite );
++    connect( recClear, &QPushButton::clicked, this, &OpenUrlDialog::clearRecents );
++    connect( favList, &QListWidget::itemDoubleClicked,
++             this, &OpenUrlDialog::useListItem );
++    connect( recentList, &QListWidget::itemDoubleClicked,
++             this, &OpenUrlDialog::useListItem );
++
++    loadLists();
++}
++
++/* Build the final URL: prepend the selected protocol when the address
++ * does not already contain one and is not an existing local file. */
++QString OpenUrlDialog::completeUrl() const
++{
++    QString txt = edit->text().trimmed();
++    if( txt.isEmpty() )
++        return txt;
++    if( txt.contains( "://" ) || QFile::exists( txt ) )
++        return txt;
++    return scheme->currentText() + txt;
++}
++
++QStringList OpenUrlDialog::settingsList( const QString &key ) const
++{
++    return getSettings()->value( key ).toStringList();
++}
++
++void OpenUrlDialog::storeList( const QString &key, const QStringList &list )
++{
++    getSettings()->setValue( key, list );
++}
++
++void OpenUrlDialog::loadLists()
++{
++    QStringList favs = settingsList( "StreamDialog/favorites" );
++    QStringList recs = settingsList( "StreamDialog/recents" );
++
++    favList->clear();
++    for( int i = 0; i < favs.size() && i < MAX_FAVORITES; i++ )
++        favList->addItem( favs.at( i ) );
++
++    recentList->clear();
++    for( int i = 0; i < recs.size() && i < MAX_RECENTS; i++ )
++        recentList->addItem( recs.at( i ) );
++}
++
++void OpenUrlDialog::addFavorite()
++{
++    QString url = completeUrl();
++    if( url.isEmpty() )
++        return;
++
++    QStringList favs = settingsList( "StreamDialog/favorites" );
++    if( favs.contains( url ) )
++        favs.removeAll( url );
++    favs.prepend( url );
++    while( favs.size() > MAX_FAVORITES )
++        favs.removeLast();
++    storeList( "StreamDialog/favorites", favs );
++    loadLists();
++}
++
++void OpenUrlDialog::removeFavorite()
++{
++    QListWidgetItem *item = favList->currentItem();
++    if( item == NULL )
++        return;
++
++    QStringList favs = settingsList( "StreamDialog/favorites" );
++    favs.removeAll( item->text() );
++    storeList( "StreamDialog/favorites", favs );
++    loadLists();
++}
++
++void OpenUrlDialog::clearRecents()
++{
++    storeList( "StreamDialog/recents", QStringList() );
++    loadLists();
++}
++
++void OpenUrlDialog::useListItem( QListWidgetItem *item )
++{
++    if( item != NULL )
++        edit->setText( item->text() );
+ }
+ 
+ void OpenUrlDialog::enqueue()
+ {
+     bShouldEnqueue = true;
+-    lastUrl = edit->text().trimmed();
++    lastUrl = completeUrl();
++    rememberUrl( lastUrl );
+     accept();
+ }
+ 
+ void OpenUrlDialog::play()
+ {
+-    lastUrl = edit->text().trimmed();
++    lastUrl = completeUrl();
++    rememberUrl( lastUrl );
+     accept();
+ }
+ 
++/* Remember a stream in our own recent list and in VLC's recent media */
++void OpenUrlDialog::rememberUrl( const QString &url )
++{
++    if( url.isEmpty() )
++        return;
++
++    QStringList recs = settingsList( "StreamDialog/recents" );
++    recs.removeAll( url );
++    recs.prepend( url );
++    while( recs.size() > MAX_RECENTS )
++        recs.removeLast();
++    storeList( "StreamDialog/recents", recs );
++
++    RecentsMRL::getInstance( p_intf )->addRecent( url );
++}
++
+ QString OpenUrlDialog::url() const
+ {
+     return lastUrl;
+@@ -106,7 +274,7 @@ bool OpenUrlDialog::shouldEnqueue() const
+  * When the dialog is shown, try to extract a URL from the clipboard
+  * and paste it in the Edit box.
+  * showEvent can happen not only on exec() but I think it's cool to
+- * actualize the URL on showEvent (eg. change virtual desktop...)
++ * actualize the URL on showEvent (eg. change virtual desktop... )
+  **/
+ void OpenUrlDialog::showEvent( QShowEvent* )
+ {
+@@ -133,4 +301,6 @@ void OpenUrlDialog::showEvent( QShowEvent* )
+         if( txt.contains( "://" ) || QFile::exists( txt ) )
+             edit->setText( txt );
+     }
++
++    loadLists();
+ }
+diff --git a/modules/gui/qt/dialogs/openurl.hpp b/modules/gui/qt/dialogs/openurl.hpp
+index baaaf26..0cb15b9 100644
+--- a/modules/gui/qt/dialogs/openurl.hpp
++++ b/modules/gui/qt/dialogs/openurl.hpp
+@@ -1,11 +1,15 @@
+ /*****************************************************************************
+  * openurl.hpp: Open a MRL or clipboard content
+- ****************************************************************************
++ *****************************************************************************
+  * Copyright © 2009 the VideoLAN team
+  * $Id$
+  *
+  * Authors: Jean-Philippe André <jpeg@videolan.org>
+  *
++ * Personal customization for the Arena VLC Linux build:
++ * redesigned as the "Open Network Stream" dialog with protocol helper,
++ * favorite streams and recent streams.
++ *
+  * This program is free software; you can redistribute it and/or modify
+  * it under the terms of the GNU General Public License as published by
+  * the Free Software Foundation; either version 2 of the License, or
+@@ -32,7 +36,13 @@
+ #include "util/qvlcframe.hpp"
+ #include "util/singleton.hpp"
+ 
++#include <QStringList>
++
+ class ClickLineEdit;
++class QComboBox;
++class QLabel;
++class QListWidget;
++class QListWidgetItem;
+ 
+ class OpenUrlDialog : public QVLCDialog
+ {
+@@ -42,10 +52,24 @@ private:
+     QString lastUrl;
+     bool bClipboard, bShouldEnqueue;
+     ClickLineEdit *edit;
++    QComboBox *scheme;
++    QListWidget *favList;
++    QListWidget *recentList;
++    QLabel *infoLabel;
++
++    QString completeUrl() const;
++    void rememberUrl( const QString & );
++    void loadLists();
++    QStringList settingsList( const QString & ) const;
++    void storeList( const QString &, const QStringList & );
+ 
+ private slots:
+     void enqueue();
+     void play();
++    void addFavorite();
++    void removeFavorite();
++    void clearRecents();
++    void useListItem( QListWidgetItem * );
+ 
+ public:
+     OpenUrlDialog( intf_thread_t *, bool bClipboard = true );
