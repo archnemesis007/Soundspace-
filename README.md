@@ -21,7 +21,7 @@ Runs 100% client-side using the Web Audio API — no backend, no uploads, no bui
 
 ## How to Run
 
-### Arena Preview
+### Live Preview
 Start a static server bound to `0.0.0.0`:
 ```bash
 python3 -m http.server 8000 --bind 0.0.0.0
