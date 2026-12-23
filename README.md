@@ -1,12 +1,12 @@
 # Soundspace
 
-Mobile-first **Spatial Audio Studio & Dolby Atmos Setup Guide** tuned for the **Motorola Edge 60 Fusion** (defaulting to **built-in dual stereo speakers**, with a quick Headphones toggle).
+Mobile-first **Spatial Audio Studio & Dolby Atmos Setup Guide** tuned for **modern Android phones** (defaulting to **built-in dual stereo speakers**, with a quick Headphones toggle).
 
 Runs 100% client-side using the Web Audio API — no backend, no uploads, no build step, and no GitHub compute required.
 
 ## Status
 
-- **Done:** Static web app (`index.html`, `styles.css`, `app.js`) with 10-band EQ, Dolby-inspired presets (Movie, Music, Game, Voice, Flat), stereo widener, procedural room reverb, safe phone-speaker bass enhance + soft limiter, local audio file player, built-in spatial ambient demo, real-time spectrum visualizer, Stereo/Surround Test Lab, and Motorola Edge 60 Fusion Setup Guide.
+- **Done:** Static web app (`index.html`, `styles.css`, `app.js`) with 10-band EQ, Dolby-inspired presets (Movie, Music, Game, Voice, Flat), stereo widener, procedural room reverb, safe phone-speaker bass enhance + soft limiter, local audio file player, built-in spatial ambient demo, real-time spectrum visualizer, Stereo/Surround Test Lab, and a Phone Dolby Atmos Setup Guide.
 - **Next:** Optional PWA manifest + offline service worker and custom user preset saving in `localStorage`.
 - **Known limitations:** Browser Web Audio cannot replace Android's system-wide Dolby Atmos driver or decode proprietary Dolby codecs. Use this app alongside your phone's built-in *Settings → Sound & vibration → Dolby Atmos* toggle.
 
