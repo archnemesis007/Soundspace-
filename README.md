@@ -53,8 +53,11 @@ Soundspace-/
 
 This repo also carries `vlc-linux/` — tooling and patches for a private,
 customized VLC for Linux (redesigned network stream dialog, tuned streaming
-defaults). See [vlc-linux/README.md](vlc-linux/README.md).
-The VLC source itself is copied read-only into `vlc-src/` and is never committed.
+defaults). See [vlc-linux/README.md](vlc-linux/README.md). The same treatment
+exists for Android in `vlc-android/` (redesigned stream panel, save-to-downloads)
+— see [vlc-android/README.md](vlc-android/README.md).
+The VLC sources themselves are copied read-only into `vlc-src/` /
+`vlc-android-src/` and are never committed.
 
 ## License
 

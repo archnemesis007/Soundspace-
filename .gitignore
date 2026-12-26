@@ -15,3 +15,5 @@ Thumbs.db
 output/
 # VLC source copy for the personal Linux build (read-only, never committed)
 vlc-src/
+vlc-android-src/
+vlc-android/out/

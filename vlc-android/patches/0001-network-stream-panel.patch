@@ -1,0 +1,346 @@
+diff --git a/application/resources/src/main/res/values/strings.xml b/application/resources/src/main/res/values/strings.xml
+index 58cbe17..0946ca9 100644
+--- a/application/resources/src/main/res/values/strings.xml
++++ b/application/resources/src/main/res/values/strings.xml
+@@ -256,6 +256,11 @@
+     <string name="favorite_removed">Removed from favorites</string>
+ 
+     <string name="streams">Streams</string>
++    <string name="add_stream_favorite">Add to favorites</string>
++    <string name="remove_stream_favorite">Remove from favorites</string>
++    <string name="stream_favorite_added">Added to favorites</string>
++    <string name="stream_favorite_removed">Removed from favorites</string>
++    <string name="stream_enter_url_first">Enter a stream URL first</string>
+     <string name="open_mrl_dialog_msg">Enter a network address, such as http://, mms://, or rtsp://</string>
+     <string name="empty" translatable="false"></string>
+     <string name="time_0" translatable="false">0:00</string>
+diff --git a/application/vlc-android/res/layout-v21/mrl_panel.xml b/application/vlc-android/res/layout-v21/mrl_panel.xml
+index 180a05f..2543de3 100644
+--- a/application/vlc-android/res/layout-v21/mrl_panel.xml
++++ b/application/vlc-android/res/layout-v21/mrl_panel.xml
+@@ -43,7 +43,7 @@
+                         android:layout_marginEnd="8dp"
+                         android:layout_marginBottom="8dp"
+                         app:layout_constraintBottom_toBottomOf="parent"
+-                        app:layout_constraintEnd_toStartOf="@+id/play"
++                        app:layout_constraintEnd_toStartOf="@+id/favorite_star"
+                         app:layout_constraintStart_toStartOf="parent"
+                         app:layout_constraintTop_toTopOf="parent"
+                         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+@@ -84,8 +84,60 @@
+                         app:layout_constraintEnd_toEndOf="parent"
+                         app:layout_constraintRight_toRightOf="parent"
+                         app:layout_constraintTop_toTopOf="@+id/mrl_edit" />
++
++                <ImageView
++                        android:id="@+id/favorite_star"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:layout_marginEnd="8dp"
++                        android:contentDescription="@string/add_stream_favorite"
++                        android:scaleType="center"
++                        app:srcCompat="@drawable/ic_star_border"
++                        android:background="?attr/selectableItemBackgroundBorderless"
++                        app:layout_constraintBottom_toBottomOf="@+id/mrl_edit"
++                        app:layout_constraintEnd_toStartOf="@+id/play"
++                        app:layout_constraintTop_toTopOf="@+id/mrl_edit" />
+             </androidx.constraintlayout.widget.ConstraintLayout>
+ 
++            <HorizontalScrollView
++                    android:id="@+id/protocol_bar"
++                    android:layout_width="0dp"
++                    android:layout_height="wrap_content"
++                    android:scrollbars="none"
++                    app:layout_constraintEnd_toEndOf="parent"
++                    app:layout_constraintStart_toStartOf="parent"
++                    app:layout_constraintTop_toBottomOf="@+id/mrlbar">
++
++                <LinearLayout
++                        android:id="@+id/protocol_row"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:orientation="horizontal"
++                        android:paddingStart="8dp"
++                        android:paddingEnd="8dp"
++                        android:paddingTop="4dp"
++                        android:paddingBottom="4dp" />
++            </HorizontalScrollView>
++
++            <HorizontalScrollView
++                    android:id="@+id/favorite_bar"
++                    android:layout_width="0dp"
++                    android:layout_height="wrap_content"
++                    android:scrollbars="none"
++                    android:visibility="gone"
++                    app:layout_constraintEnd_toEndOf="parent"
++                    app:layout_constraintStart_toStartOf="parent"
++                    app:layout_constraintTop_toBottomOf="@+id/protocol_bar">
++
++                <LinearLayout
++                        android:id="@+id/favorite_row"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:orientation="horizontal"
++                        android:paddingStart="8dp"
++                        android:paddingEnd="8dp" />
++            </HorizontalScrollView>
++
+             <androidx.recyclerview.widget.RecyclerView
+                     android:id="@+id/mrl_list"
+                     android:layout_width="0dp"
+@@ -97,7 +149,7 @@
+                     app:layout_constraintBottom_toBottomOf="parent"
+                     app:layout_constraintEnd_toEndOf="parent"
+                     app:layout_constraintStart_toStartOf="parent"
+-                    app:layout_constraintTop_toBottomOf="@+id/mrlbar" />
++                    app:layout_constraintTop_toBottomOf="@+id/favorite_bar" />
+         </androidx.constraintlayout.widget.ConstraintLayout>
+     </androidx.core.widget.NestedScrollView>
+ </layout>
+diff --git a/application/vlc-android/res/layout/mrl_panel.xml b/application/vlc-android/res/layout/mrl_panel.xml
+index 60a84a3..f504009 100644
+--- a/application/vlc-android/res/layout/mrl_panel.xml
++++ b/application/vlc-android/res/layout/mrl_panel.xml
+@@ -43,7 +43,7 @@
+                         android:layout_marginEnd="8dp"
+                         android:layout_marginBottom="8dp"
+                         app:layout_constraintBottom_toBottomOf="parent"
+-                        app:layout_constraintEnd_toStartOf="@+id/play"
++                        app:layout_constraintEnd_toStartOf="@+id/favorite_star"
+                         app:layout_constraintStart_toStartOf="parent"
+                         app:layout_constraintTop_toTopOf="parent"
+                         tools:ignore="RtlSymmetry">
+@@ -84,8 +84,60 @@
+                         app:layout_constraintEnd_toEndOf="parent"
+                         app:layout_constraintRight_toRightOf="parent"
+                         app:layout_constraintTop_toTopOf="@+id/mrl_edit" />
++
++                <ImageView
++                        android:id="@+id/favorite_star"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:layout_marginEnd="8dp"
++                        android:contentDescription="@string/add_stream_favorite"
++                        android:scaleType="center"
++                        app:srcCompat="@drawable/ic_star_border"
++                        android:background="?attr/selectableItemBackgroundBorderless"
++                        app:layout_constraintBottom_toBottomOf="@+id/mrl_edit"
++                        app:layout_constraintEnd_toStartOf="@+id/play"
++                        app:layout_constraintTop_toTopOf="@+id/mrl_edit" />
+             </androidx.constraintlayout.widget.ConstraintLayout>
+ 
++            <HorizontalScrollView
++                    android:id="@+id/protocol_bar"
++                    android:layout_width="0dp"
++                    android:layout_height="wrap_content"
++                    android:scrollbars="none"
++                    app:layout_constraintEnd_toEndOf="parent"
++                    app:layout_constraintStart_toStartOf="parent"
++                    app:layout_constraintTop_toBottomOf="@+id/mrlbar">
++
++                <LinearLayout
++                        android:id="@+id/protocol_row"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:orientation="horizontal"
++                        android:paddingStart="8dp"
++                        android:paddingEnd="8dp"
++                        android:paddingTop="4dp"
++                        android:paddingBottom="4dp" />
++            </HorizontalScrollView>
++
++            <HorizontalScrollView
++                    android:id="@+id/favorite_bar"
++                    android:layout_width="0dp"
++                    android:layout_height="wrap_content"
++                    android:scrollbars="none"
++                    android:visibility="gone"
++                    app:layout_constraintEnd_toEndOf="parent"
++                    app:layout_constraintStart_toStartOf="parent"
++                    app:layout_constraintTop_toBottomOf="@+id/protocol_bar">
++
++                <LinearLayout
++                        android:id="@+id/favorite_row"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:orientation="horizontal"
++                        android:paddingStart="8dp"
++                        android:paddingEnd="8dp" />
++            </HorizontalScrollView>
++
+             <androidx.recyclerview.widget.RecyclerView
+                     android:id="@+id/mrl_list"
+                     android:layout_width="0dp"
+@@ -97,7 +149,7 @@
+                     app:layout_constraintBottom_toBottomOf="parent"
+                     app:layout_constraintEnd_toEndOf="parent"
+                     app:layout_constraintStart_toStartOf="parent"
+-                    app:layout_constraintTop_toBottomOf="@+id/mrlbar" />
++                    app:layout_constraintTop_toBottomOf="@+id/favorite_bar" />
+         </androidx.constraintlayout.widget.ConstraintLayout>
+     </androidx.core.widget.NestedScrollView>
+ </layout>
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/network/MRLPanelFragment.kt b/application/vlc-android/src/org/videolan/vlc/gui/network/MRLPanelFragment.kt
+index eab857e..1633739 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/network/MRLPanelFragment.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/network/MRLPanelFragment.kt
+@@ -33,7 +33,9 @@ import android.view.MenuItem
+ import android.view.View
+ import android.view.ViewGroup
+ import android.view.inputmethod.EditorInfo
++import android.widget.LinearLayout
+ import android.widget.TextView
++import android.widget.Toast
+ import androidx.appcompat.app.AppCompatActivity
+ import androidx.appcompat.view.ActionMode
+ import androidx.core.net.toUri
+@@ -44,6 +46,7 @@ import androidx.recyclerview.widget.DividerItemDecoration
+ import androidx.recyclerview.widget.GridLayoutManager
+ import androidx.recyclerview.widget.LinearLayoutManager
+ import androidx.recyclerview.widget.RecyclerView
++import com.google.android.material.chip.Chip
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
+@@ -69,6 +72,11 @@ import org.videolan.vlc.viewmodels.StreamsModel
+ 
+ const val TAG = "VLC/MrlPanelFragment"
+ 
++private const val STREAM_PREFS = "stream_panel"
++private const val KEY_FAVORITES = "favorite_streams"
++private const val MAX_FAVORITES = 20
++private const val MAX_FAVORITE_LABEL = 28
++
+ class MRLPanelFragment : BaseFragment(), View.OnKeyListener, TextView.OnEditorActionListener,
+         View.OnClickListener, BrowserFragmentInterface,
+         IStreamsFragmentDelegate by StreamsFragmentDelegate(), KeyboardListener {
+@@ -99,12 +107,15 @@ class MRLPanelFragment : BaseFragment(), View.OnKeyListener, TextView.OnEditorAc
+ 
+             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) { }
+ 
+-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { }
++            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
++                refreshStarState()
++            }
+ 
+         })
+         binding.mrlEdit.editText?.requestFocus()
+ 
+         binding.play.setOnClickListener(this)
++        setupStreamExtras()
+ 
+         return binding.root
+     }
+@@ -184,7 +195,7 @@ class MRLPanelFragment : BaseFragment(), View.OnKeyListener, TextView.OnEditorAc
+ 
+     private fun processUri(): Boolean {
+         if (!viewModel.observableSearchText.get().isNullOrEmpty()) {
+-            val mw = MLServiceLocator.getAbstractMediaWrapper(viewModel.observableSearchText.get()?.trim()?.toUri())
++            val mw = MLServiceLocator.getAbstractMediaWrapper(normalizeMrl(viewModel.observableSearchText.get().orEmpty()).toUri())
+             playMedia(mw)
+             viewModel.observableSearchText.set("")
+             return true
+@@ -200,6 +211,103 @@ class MRLPanelFragment : BaseFragment(), View.OnKeyListener, TextView.OnEditorAc
+     }
+ 
+ 
++    private fun normalizeMrl(raw: String): String {
++        val url = raw.trim()
++        return if (url.isEmpty() || url.contains("://")) url else "https://$url"
++    }
++
++    private fun applyScheme(scheme: String) {
++        val current = viewModel.observableSearchText.get()?.trim().orEmpty()
++        val separator = current.indexOf("://")
++        val updated = if (separator >= 0) scheme + current.substring(separator) else "$scheme://$current"
++        viewModel.observableSearchText.set(updated)
++        binding.mrlEdit.editText?.setSelection(updated.length)
++    }
++
++    private fun loadFavorites(): MutableList<String> =
++        requireContext().getSharedPreferences(STREAM_PREFS, Context.MODE_PRIVATE)
++            .getString(KEY_FAVORITES, "").orEmpty()
++            .split("\n").filter { it.isNotBlank() }.toMutableList()
++
++    private fun storeFavorites(favorites: List<String>) =
++        requireContext().getSharedPreferences(STREAM_PREFS, Context.MODE_PRIVATE)
++            .edit().putString(KEY_FAVORITES, favorites.joinToString("\n")).apply()
++
++    private fun setupStreamExtras() {
++        listOf("https", "http", "rtsp", "rtmp", "udp", "sftp", "ftp").forEach { scheme ->
++            val chip = makeChip("$scheme://")
++            chip.setOnClickListener { applyScheme(scheme) }
++            binding.protocolRow.addView(chip)
++        }
++        binding.favoriteStar.setOnClickListener { toggleFavorite() }
++        refreshFavoritesBar()
++        refreshStarState()
++    }
++
++    private fun makeChip(label: String): Chip {
++        val chip = Chip(requireContext())
++        chip.text = label
++        chip.isClickable = true
++        chip.isFocusable = false
++        val margin = (6 * resources.displayMetrics.density).toInt()
++        chip.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++            marginEnd = margin
++            topMargin = margin / 2
++            bottomMargin = margin / 2
++        }
++        return chip
++    }
++
++    private fun refreshFavoritesBar() {
++        val favorites = loadFavorites()
++        binding.favoriteRow.removeAllViews()
++        binding.favoriteBar.visibility = if (favorites.isEmpty()) View.GONE else View.VISIBLE
++        favorites.forEach { url ->
++            val label = if (url.length > MAX_FAVORITE_LABEL) url.take(MAX_FAVORITE_LABEL - 1) + "\u2026" else url
++            val chip = makeChip(label)
++            chip.setOnClickListener {
++                viewModel.observableSearchText.set(url)
++                processUri()
++            }
++            chip.setOnLongClickListener {
++                val updated = loadFavorites().apply { remove(url) }
++                storeFavorites(updated)
++                refreshFavoritesBar()
++                refreshStarState()
++                Toast.makeText(requireContext(), R.string.stream_favorite_removed, Toast.LENGTH_SHORT).show()
++                true
++            }
++            binding.favoriteRow.addView(chip)
++        }
++    }
++
++    private fun toggleFavorite() {
++        val url = normalizeMrl(viewModel.observableSearchText.get().orEmpty())
++        if (url.isEmpty() || url == "https://") {
++            Toast.makeText(requireContext(), R.string.stream_enter_url_first, Toast.LENGTH_SHORT).show()
++            return
++        }
++        val favorites = loadFavorites()
++        val message = if (favorites.remove(url)) {
++            R.string.stream_favorite_removed
++        } else {
++            favorites.add(0, url)
++            while (favorites.size > MAX_FAVORITES) favorites.removeAt(favorites.lastIndex)
++            R.string.stream_favorite_added
++        }
++        storeFavorites(favorites)
++        refreshFavoritesBar()
++        refreshStarState()
++        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
++    }
++
++    private fun refreshStarState() {
++        val url = normalizeMrl(viewModel.observableSearchText.get().orEmpty())
++        val isFavorite = url.isNotEmpty() && loadFavorites().contains(url)
++        binding.favoriteStar.setImageResource(if (isFavorite) R.drawable.ic_star else R.drawable.ic_star_border)
++        binding.favoriteStar.contentDescription = getString(if (isFavorite) R.string.remove_stream_favorite else R.string.add_stream_favorite)
++    }
++
+     override fun refresh() {
+         viewModel.refresh()
+     }
