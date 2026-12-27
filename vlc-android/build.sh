@@ -113,7 +113,14 @@ fi
 
 # --- build --------------------------------------------------------------------
 echo "building $BUILD_TYPE APK (app module only, prebuilt libvlc from Maven)..."
-"$GRADLE_BIN" -p "$SRC_DIR" ${GRADLE_PROPS[@]+"${GRADLE_PROPS[@]}"} ":application:app:assemble${BUILD_TYPE^}"
+BUILD_LOG="$(mktemp)"
+if ! "$GRADLE_BIN" -p "$SRC_DIR" ${GRADLE_PROPS[@]+"${GRADLE_PROPS[@]}"} ":application:app:assemble${BUILD_TYPE^}" 2>&1 | tee "$BUILD_LOG"; then
+    echo "::error::Gradle build failed. Last lines of the build log:"
+    tail -n 40 "$BUILD_LOG" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | while IFS= read -r line; do
+        printf '::error::%s\n' "$line"
+    done
+    exit 1
+fi
 
 APK_SRC="$SRC_DIR/application/app/build/outputs/apk/$BUILD_TYPE"
 mkdir -p "$OUT_DIR"
