@@ -1,0 +1,37 @@
+# Soundspace personal VLC - suggested settings
+# ---------------------------------------------
+# Merge the lines you want into ~/.config/vlc/vlcrc (VLC must be closed
+# while editing). Lines starting with '#' are ignored by VLC.
+# These names match VLC 3.0.x.
+
+### Streaming: bigger buffers so radio/TV streams stutter less ###
+network-caching=1200
+live-caching=600
+# Extra margin on noisy connections (ms)
+#clock-synchro=0
+
+### Continue playback where you left off ###
+qt-continue=1
+
+### Save the volume level between sessions ###
+volume-save=1
+
+### Audio: soft-limiter style loudness for phone/laptop speakers ###
+# Replay gain keeps loud and quiet tracks at a similar level
+audio-replay-gain-default=-5
+audio-replay-gain-mode=1
+audio-replay-gain-peak-protection=1
+
+### 10-band equalizer, tuned "warm + clear" for music and dialogue ###
+equalizer=1
+equalizer-preset=flat
+equalizer-bands=-1.5 -1 0 1.5 2 2 1.5 1 0 -1
+equalizer-preamp=2
+
+### Interface: remember window state, no autoplay of new items ###
+qt-recentplay=1
+qt-slider-colours=186;95;65;205;165;35;225;185;65;245;205;95;255;225;125;255;245;175;255;255;215
+playlist-autostart=0
+
+### Network streams: reasonable user agent ###
+http-user-agent=Soundspace-VLC/1.0

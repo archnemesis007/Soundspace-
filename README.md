@@ -1,12 +1,12 @@
 # Soundspace
 
-Mobile-first **Spatial Audio Studio & Dolby Atmos Setup Guide** tuned for the **Motorola Edge 60 Fusion** (defaulting to **built-in dual stereo speakers**, with a quick Headphones toggle).
+Mobile-first **Spatial Audio Studio & Dolby Atmos Setup Guide** tuned for **modern Android phones** (defaulting to **built-in dual stereo speakers**, with a quick Headphones toggle).
 
 Runs 100% client-side using the Web Audio API — no backend, no uploads, no build step, and no GitHub compute required.
 
 ## Status
 
-- **Done:** Static web app (`index.html`, `styles.css`, `app.js`) with 10-band EQ, Dolby-inspired presets (Movie, Music, Game, Voice, Flat), stereo widener, procedural room reverb, safe phone-speaker bass enhance + soft limiter, local audio file player, built-in spatial ambient demo, real-time spectrum visualizer, Stereo/Surround Test Lab, and Motorola Edge 60 Fusion Setup Guide.
+- **Done:** Static web app (`index.html`, `styles.css`, `app.js`) with 10-band EQ, Dolby-inspired presets (Movie, Music, Game, Voice, Flat), stereo widener, procedural room reverb, safe phone-speaker bass enhance + soft limiter, local audio file player, built-in spatial ambient demo, real-time spectrum visualizer, Stereo/Surround Test Lab, and a Phone Dolby Atmos Setup Guide.
 - **Next:** Optional PWA manifest + offline service worker and custom user preset saving in `localStorage`.
 - **Known limitations:** Browser Web Audio cannot replace Android's system-wide Dolby Atmos driver or decode proprietary Dolby codecs. Use this app alongside your phone's built-in *Settings → Sound & vibration → Dolby Atmos* toggle.
 
@@ -21,7 +21,7 @@ Runs 100% client-side using the Web Audio API — no backend, no uploads, no bui
 
 ## How to Run
 
-### Arena Preview
+### Live Preview
 Start a static server bound to `0.0.0.0`:
 ```bash
 python3 -m http.server 8000 --bind 0.0.0.0
@@ -48,6 +48,16 @@ Soundspace-/
 ├── .gitignore
 └── README.md
 ```
+
+## Personal VLC Build (Linux)
+
+This repo also carries `vlc-linux/` — tooling and patches for a private,
+customized VLC for Linux (redesigned network stream dialog, tuned streaming
+defaults). See [vlc-linux/README.md](vlc-linux/README.md). The same treatment
+exists for Android in `vlc-android/` (redesigned stream panel, save-to-downloads)
+— see [vlc-android/README.md](vlc-android/README.md).
+The VLC sources themselves are copied read-only into `vlc-src/` /
+`vlc-android-src/` and are never committed.
 
 ## License
 

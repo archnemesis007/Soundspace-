@@ -1,0 +1,222 @@
+diff --git a/application/resources/src/main/res/values/strings.xml b/application/resources/src/main/res/values/strings.xml
+index 58cbe17..4dae26c 100644
+--- a/application/resources/src/main/res/values/strings.xml
++++ b/application/resources/src/main/res/values/strings.xml
+@@ -672,6 +672,10 @@
+     <string name="search_in_list_hint">Search in current list</string>
+     <string name="search_global">Search in all media library</string>
+     <string name="playlist_save">Save Playlist</string>
++    <string name="save_to_downloads">Save to Downloads</string>
++    <string name="saving_to_downloads">Saving to Downloads/Soundspace/%s</string>
++    <string name="saved_to_downloads">Saved to Downloads/Soundspace/%s</string>
++    <string name="save_to_downloads_failed">Could not start download</string>
+     <string name="playlist_name_hint">Playlist name</string>
+     <string name="chapters">Chapters</string>
+     <string name="notset">Not set</string>
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/helpers/PlayerOptionsDelegate.kt b/application/vlc-android/src/org/videolan/vlc/gui/helpers/PlayerOptionsDelegate.kt
+index 05deec9..5cd4da3 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/helpers/PlayerOptionsDelegate.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/helpers/PlayerOptionsDelegate.kt
+@@ -80,6 +80,7 @@ private const val ID_AUDIO_CONTROL_SETTING = 20L
+ private const val ID_SAFE_MODE_LOCK = 21L
+ private const val ID_SAFE_MODE_UNLOCK = 22L
+ private const val ID_SHARE = 23L
++private const val ID_SAVE_DOWNLOADS = 24L
+ @SuppressLint("ShowToast")
+ class PlayerOptionsDelegate(val activity: FragmentActivity, val service: PlaybackService, private val showABReapeat:Boolean = true)  {
+ 
+@@ -125,6 +126,11 @@ class PlayerOptionsDelegate(val activity: FragmentActivity, val service: Playbac
+         if (::bookmarkClickedListener.isInitialized) options.add(PlayerOption(ID_BOOKMARK, R.drawable.ic_bookmark, res.getString(R.string.bookmarks)))
+         if (showABReapeat) options.add(PlayerOption(ID_ABREPEAT, R.drawable.ic_abrepeat, res.getString(R.string.ab_repeat)))
+         options.add(PlayerOption(ID_SAVE_PLAYLIST, R.drawable.ic_addtoplaylist, res.getString(R.string.playlist_save)))
++        service.playlistManager.getCurrentMedia()?.let { media ->
++            val url = media.uri.toString()
++            if (StreamDownloader.isDirectFile(url) || StreamDownloader.isLocalFile(url))
++                options.add(PlayerOption(ID_SAVE_DOWNLOADS, R.drawable.ic_download, res.getString(R.string.save_to_downloads)))
++        }
+         if (service.playlistManager.player.canDoPassthrough() && settings.getString(KEY_AOUT, "0") != "2")
+             options.add(PlayerOption(ID_PASSTHROUGH, R.drawable.ic_passthrough, res.getString(R.string.audio_digital_title)))
+ 
+@@ -264,6 +270,23 @@ class PlayerOptionsDelegate(val activity: FragmentActivity, val service: Playbac
+                 val videoControlsSettingsDialog = VideoControlsSettingsDialog()
+                 videoControlsSettingsDialog.show(activity.supportFragmentManager, "fragment_video_controls_settings")
+             }
++            ID_SAVE_DOWNLOADS -> {
++                hide()
++                service.playlistManager.getCurrentMedia()?.let { media ->
++                    val url = media.uri.toString()
++                    if (StreamDownloader.isLocalFile(url)) {
++                        activity.lifecycleScope.launch {
++                            val saved = StreamDownloader.saveLocalFile(activity, url, media.title, !video)
++                            toast.setText(if (saved != null) res.getString(R.string.saved_to_downloads, saved) else res.getString(R.string.save_to_downloads_failed))
++                            toast.show()
++                        }
++                    } else {
++                        val saved = StreamDownloader.enqueue(activity, url, media.title, !video)
++                        toast.setText(if (saved != null) res.getString(R.string.saving_to_downloads, saved) else res.getString(R.string.save_to_downloads_failed))
++                        toast.show()
++                    }
++                }
++            }
+             ID_SHARE -> {
+                 hide()
+                 service.playlistManager.getCurrentMedia()?.let { media ->
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/helpers/StreamDownloader.kt b/application/vlc-android/src/org/videolan/vlc/gui/helpers/StreamDownloader.kt
+new file mode 100644
+index 0000000..5a9721e
+--- /dev/null
++++ b/application/vlc-android/src/org/videolan/vlc/gui/helpers/StreamDownloader.kt
+@@ -0,0 +1,153 @@
++package org.videolan.vlc.gui.helpers
++
++import android.app.DownloadManager
++import android.content.ContentValues
++import android.content.Context
++import android.net.Uri
++import android.os.Build
++import android.os.Environment
++import android.provider.MediaStore
++import android.provider.OpenableColumns
++import android.webkit.URLUtil
++import java.util.Locale
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++
++/**
++ * Saves the currently playing media to the public Downloads/Soundspace
++ * folder:
++ *  - direct HTTP(S) files are downloaded via the system DownloadManager
++ *  - files already on the device are copied via MediaStore
++ *
++ * Playlist formats (HLS/DASH) cannot be saved as a single file this
++ * way and are rejected by [isDirectFile].
++ */
++object StreamDownloader {
++
++    private val unsupportedSuffixes = listOf(".m3u8", ".mpd")
++
++    /**
++     * True when [url] points to a single downloadable HTTP(S) file.
++     */
++    fun isDirectFile(url: String): Boolean {
++        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
++        val scheme = uri.scheme?.lowercase(Locale.ROOT)
++        if (scheme != "http" && scheme != "https") return false
++        val path = uri.path?.lowercase(Locale.ROOT).orEmpty()
++        return unsupportedSuffixes.none { path.endsWith(it) }
++    }
++
++    /**
++     * True when [url] points to a file already on the device
++     * (file:// or content://), which can be copied to Downloads.
++     */
++    fun isLocalFile(url: String): Boolean {
++        val scheme = runCatching { Uri.parse(url).scheme }.getOrNull()?.lowercase(Locale.ROOT)
++        return scheme == "file" || scheme == "content"
++    }
++
++    /**
++     * Queues [url] for download to Downloads/Soundspace.
++     *
++     * @return the name of the saved file, or null when the download
++     * could not be started.
++     */
++    fun enqueue(context: Context, url: String, title: String?, isAudio: Boolean): String? {
++        if (!isDirectFile(url)) return null
++        val fileName = buildFileName(url, title, isAudio)
++        val request = DownloadManager.Request(Uri.parse(url)).apply {
++            setTitle(fileName)
++            setDescription(url)
++            setRequiresCharging(false)
++            setAllowedOverMetered(true)
++            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
++            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Soundspace/$fileName")
++        }
++        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return null
++        return try {
++            if (manager.enqueue(request) < 0) null else fileName
++        } catch (e: Exception) {
++            null
++        }
++    }
++
++    /**
++     * Copies a local media file (content:// or file://) into
++     * Downloads/Soundspace via MediaStore.
++     *
++     * @return the name of the saved file, or null on failure.
++     */
++    suspend fun saveLocalFile(context: Context, url: String, title: String?, isAudio: Boolean): String? =
++        withContext(Dispatchers.IO) {
++            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext null
++            val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return@withContext null
++            val resolver = context.contentResolver
++            val displayName = queryDisplayName(context, uri) ?: buildLocalName(title, isAudio)
++            val mime = resolver.getType(uri) ?: urlMimeType(displayName)
++            val values = ContentValues().apply {
++                put(MediaStore.Downloads.DISPLAY_NAME, displayName)
++                put(MediaStore.Downloads.MIME_TYPE, mime)
++                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Soundspace")
++                put(MediaStore.Downloads.IS_PENDING, 1)
++            }
++            val outUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
++            try {
++                val input = resolver.openInputStream(uri) ?: throw IllegalStateException("open input failed")
++                val output = resolver.openOutputStream(outUri) ?: throw IllegalStateException("open output failed")
++                input.use { i -> output.use { o -> i.copyTo(o) } }
++                values.clear()
++                values.put(MediaStore.Downloads.IS_PENDING, 0)
++                resolver.update(outUri, values, null, null)
++                displayName
++            } catch (e: Exception) {
++                runCatching { resolver.delete(outUri, null, null) }
++                null
++            }
++        }
++
++    private fun buildFileName(url: String, title: String?, isAudio: Boolean): String {
++        val guessed = URLUtil.guessFileName(url, null, null)
++            .replace(Regex("[^A-Za-z0-9._-]"), "_")
++        val extension = guessed.substringAfterLast('.', "")
++        if (extension.isNotEmpty() && extension.length <= 5) return guessed
++        val fromUrl = guessed.substringBeforeLast('.', guessed)
++        val fromTitle = title?.replace(Regex("[^A-Za-z0-9._-]"), "_")?.trim('_')
++        val stem = listOf(fromUrl, fromTitle.orEmpty())
++            .firstOrNull { it.isNotBlank() && !it.equals("downloadfile", ignoreCase = true) } ?: "stream"
++        return stem + if (isAudio) ".mp3" else ".mp4"
++    }
++
++    private fun queryDisplayName(context: Context, uri: Uri): String? {
++        if (uri.scheme != "content") return uri.lastPathSegment?.substringAfterLast('/')
++        val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null) ?: return null
++        return cursor.use {
++            if (it.moveToFirst()) it.getString(0) else null
++        }
++    }
++
++    private fun buildLocalName(title: String?, isAudio: Boolean): String {
++        val base = title?.replace(Regex("[^A-Za-z0-9._-]"), "_")?.trim('_')?.takeIf { it.isNotBlank() } ?: "media"
++        val extension = base.substringAfterLast('.', "")
++        return if (extension.isNotEmpty() && extension.length <= 5) base
++        else base.substringBeforeLast('.', base) + if (isAudio) ".mp3" else ".mp4"
++    }
++
++    private fun urlMimeType(name: String): String {
++        val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
++        return when (ext) {
++            "mp4" -> "video/mp4"
++            "mkv" -> "video/x-matroska"
++            "webm" -> "video/webm"
++            "3gp" -> "video/3gpp"
++            "avi" -> "video/x-msvideo"
++            "mov" -> "video/quicktime"
++            "mp3" -> "audio/mpeg"
++            "m4a" -> "audio/mp4"
++            "aac" -> "audio/aac"
++            "ogg" -> "audio/ogg"
++            "wav" -> "audio/x-wav"
++            "flac" -> "audio/flac"
++            else -> "application/octet-stream"
++        }
++    }
++}

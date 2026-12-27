@@ -1,0 +1,12 @@
+diff --git a/application/app/build.gradle b/application/app/build.gradle
+index 19c753c..8c6d7d7 100644
+--- a/application/app/build.gradle
++++ b/application/app/build.gradle
+@@ -81,6 +81,7 @@ android {
+         }
+         signedRelease {
+             initWith release
++            applicationIdSuffix ".custom"
+             signingConfig = signingConfigs.release
+             matchingFallbacks = ['release']
+         }
