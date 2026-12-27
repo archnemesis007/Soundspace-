@@ -59,13 +59,19 @@ if [ ! -f "$SRC_DIR/local.properties" ]; then
     echo "wrote $SRC_DIR/local.properties (sdk.dir=$SDK_DIR)"
 fi
 
-# --- Gradle: wrapper, then PATH, then the version pinned by upstream -------
+# --- Gradle: wrapper, then a new-enough PATH gradle, then upstream's pin ----
 GRADLE_BIN=""
 if [ -x "$SRC_DIR/gradlew" ]; then
     GRADLE_BIN="$SRC_DIR/gradlew"
 elif command -v gradle >/dev/null 2>&1; then
-    GRADLE_BIN="gradle"
-else
+    gradle_version="$(gradle --version 2>/dev/null | grep -m1 '^Gradle ' | awk '{print $2}')"
+    if [ -n "$gradle_version" ] && [ "$(printf '%s' "$gradle_version" | cut -d. -f1)" -ge 9 ]; then
+        GRADLE_BIN="gradle"
+    else
+        echo "gradle on PATH is ${gradle_version:-unknown} (< 9 needed by this build); using pinned Gradle $GRADLE_VERSION instead"
+    fi
+fi
+if [ -z "$GRADLE_BIN" ]; then
     DIST_DIR="$SRC_DIR/.gradle-dist"
     GRADLE_HOME="$DIST_DIR/gradle-$GRADLE_VERSION"
     if [ ! -x "$GRADLE_HOME/bin/gradle" ]; then

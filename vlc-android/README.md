@@ -72,6 +72,19 @@ needs the NDK + autotools — not required for these patches.
 
 `build.sh` is idempotent: re-running it detects already-applied patches.
 
+## Build with GitHub Actions (no local SDK needed)
+
+`.github/workflows/build-vlc-android-apk.yml` builds the same debug APK on
+GitHub-hosted runners and uploads it as the `vlc-android-apk` artifact.
+
+- Merge this branch into `main` on github.com (one merge). Afterwards it
+  runs automatically on pushes to `main` that touch `vlc-android/` and on
+  pull requests into `main` — so the APK is downloadable from the PR check
+  even before merging. You can also run it manually any time from the
+  Actions tab (**Run workflow**).
+- Download the artifact from the run page (a zip containing the `.apk`),
+  then install it on your phone like any other APK.
+
 ## Layout
 
 - `fetch-vlc-android.sh` — clones upstream 3.7.2 into `../vlc-android-src`
