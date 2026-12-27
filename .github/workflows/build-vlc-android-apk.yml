@@ -1,7 +1,11 @@
 name: Build VLC Android APK
 
-# Builds the private VLC for Android debug APK (see vlc-android/README.md)
-# on a GitHub-hosted runner and uploads it as a downloadable artifact.
+# Builds the private VLC for Android APK (see vlc-android/README.md) on a
+# GitHub-hosted runner and uploads it as a downloadable artifact.
+#
+# When the ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets are
+# set, it builds a signedRelease (per-architecture split APKs); otherwise
+# it falls back to a debug build so runs never fail over missing secrets.
 #
 # Triggers: pushes to main touching vlc-android/, pull requests into
 # main, or manually via "Run workflow" in the Actions tab at any time.
@@ -43,13 +47,32 @@ jobs:
       - name: Fetch VLC Android source (tag 3.7.2)
         run: ./vlc-android/fetch-vlc-android.sh
 
-      - name: Build debug APK
+      - name: Prepare signing (signedRelease when secrets are set)
+        id: prep
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "build_type=signedRelease" >> "$GITHUB_OUTPUT"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "build_type=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets not set - building debug APK instead. See vlc-android/README.md."
+          fi
+
+      - name: Build APK
+        env:
+          BUILD_TYPE: ${{ steps.prep.outputs.build_type }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'androiddebugkey' }}
         run: ./vlc-android/build.sh
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vlc-android-apk
+          name: vlc-android-${{ steps.prep.outputs.build_type }}-apk
           path: vlc-android/out/*.apk
           if-no-files-found: error
           retention-days: 30

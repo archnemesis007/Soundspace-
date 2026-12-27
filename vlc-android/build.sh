@@ -94,16 +94,38 @@ if [ -z "$GRADLE_BIN" ]; then
     GRADLE_BIN="$GRADLE_HOME/bin/gradle"
 fi
 
-# --- build --------------------------------------------------------------------
-echo "building debug APK (app module only, prebuilt libvlc from Maven)..."
-"$GRADLE_BIN" -p "$SRC_DIR" :application:app:assembleDebug
+# --- build type: debug (default) or signedRelease (needs a keystore) -------
+BUILD_TYPE="${BUILD_TYPE:-debug}"
+GRADLE_PROPS=()
+if [ "$BUILD_TYPE" = "signedRelease" ]; then
+    if [ -z "${KEYSTORE_FILE:-}" ]; then
+        echo "error: signedRelease needs KEYSTORE_FILE pointing to your release keystore." >&2
+        echo "see the 'Signed release' section in vlc-android/README.md" >&2
+        exit 1
+    fi
+    KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-${PASSWORD_KEYSTORE:-}}"
+    if [ -z "$KEYSTORE_PASSWORD" ]; then
+        echo "error: signedRelease needs KEYSTORE_PASSWORD (or PASSWORD_KEYSTORE)." >&2
+        exit 1
+    fi
+    GRADLE_PROPS+=(-PkeyStoreFile="$KEYSTORE_FILE" -Pstorealias="${KEY_ALIAS:-androiddebugkey}" -Pstorepwd="$KEYSTORE_PASSWORD")
+fi
 
-APK_SRC="$SRC_DIR/application/app/build/outputs/apk/debug"
+# --- build --------------------------------------------------------------------
+echo "building $BUILD_TYPE APK (app module only, prebuilt libvlc from Maven)..."
+"$GRADLE_BIN" -p "$SRC_DIR" ${GRADLE_PROPS[@]+"${GRADLE_PROPS[@]}"} ":application:app:assemble${BUILD_TYPE^}"
+
+APK_SRC="$SRC_DIR/application/app/build/outputs/apk/$BUILD_TYPE"
 mkdir -p "$OUT_DIR"
 cp -f "$APK_SRC"/*.apk "$OUT_DIR"/ 2>/dev/null || true
 echo
 echo "APK built:"
 ls -1 "$APK_SRC"/*.apk
 echo "copied to: $OUT_DIR"
-echo "install with: adb install -r $(ls "$APK_SRC"/*.apk | head -n 1)"
+if [ "$BUILD_TYPE" = "signedRelease" ]; then
+    echo "split APKs (one per CPU architecture): install the arm64-v8a one on your phone,"
+    echo "e.g. adb install -r $APK_SRC/*arm64-v8a*.apk"
+else
+    echo "install with: adb install -r $(ls "$APK_SRC"/*.apk | head -n 1)"
+fi
 echo "or copy the APK to your phone and open it."

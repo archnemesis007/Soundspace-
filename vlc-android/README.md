@@ -92,6 +92,7 @@ GitHub-hosted runners and uploads it as the `vlc-android-apk` artifact.
 - `build.sh` — applies patches, runs `:application:app:assembleDebug`
 - `patches/0001-network-stream-panel.patch` — Streams screen redesign
 - `patches/0002-save-to-downloads.patch` — player "Save to Downloads"
+- `patches/0003-signedrelease-appid.patch` — signedRelease installs as `org.videolan.vlc.custom`
 
 ## License
 
