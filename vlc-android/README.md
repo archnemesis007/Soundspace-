@@ -31,13 +31,23 @@ controls:
 
 ### 2. Save to Downloads — `patches/0002-save-to-downloads.patch`
 
-The player options menu (⋮ while playing) gains **Save to Downloads** when
-the current item is a direct HTTP/HTTPS file. The stream is downloaded via
-the Android system `DownloadManager` into `Downloads/Soundspace/` and
-shows up in Files and gallery apps.
+The player options menu (⋮ while playing) gains **Save to Downloads** for any
+playing video or audio:
+
+- **Network streams** (direct HTTP/HTTPS files) are downloaded via the
+  Android system `DownloadManager` into `Downloads/Soundspace/`.
+- **Files already on the device** (local videos/music) are copied into
+  `Downloads/Soundspace/` via MediaStore, so they appear in Files and
+  gallery apps too.
 
 Limitation: playlist formats (HLS `.m3u8`, DASH `.mpd`) are not single
 files, so the option is hidden for them.
+
+### 3. Always-dark theme — `patches/0004-dark-theme.patch`
+
+VLC defaults to forcing the light theme (`MODE_NIGHT_NO`), so even on a
+phone in dark mode the app stayed light. This build forces dark mode
+(`MODE_NIGHT_YES`) instead: the app always uses its black night theme.
 
 ## Requirements
 
@@ -93,6 +103,7 @@ GitHub-hosted runners and uploads it as the `vlc-android-apk` artifact.
 - `patches/0001-network-stream-panel.patch` — Streams screen redesign
 - `patches/0002-save-to-downloads.patch` — player "Save to Downloads"
 - `patches/0003-signedrelease-appid.patch` — signedRelease installs as `org.videolan.vlc.custom`
+- `patches/0004-dark-theme.patch` — force dark (night) theme
 
 ## License
 

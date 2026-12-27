@@ -1,0 +1,14 @@
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/helpers/UiTools.kt b/application/vlc-android/src/org/videolan/vlc/gui/helpers/UiTools.kt
+index 1daf4ba..507f2bc 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/helpers/UiTools.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/helpers/UiTools.kt
+@@ -1118,7 +1118,8 @@ fun BaseActivity.applyTheme() {
+             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = false
+         }
+     }
+-    AppCompatDelegate.setDefaultNightMode(Integer.valueOf(string!!))
++    // Personal build: always use the dark (night) theme.
++    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+ }
+ 
+ fun getTvIconRes(mediaLibraryItem: MediaLibraryItem) = when (mediaLibraryItem.itemType) {
